@@ -157,3 +157,139 @@ module.exports = {
   clientesRecurrentes,
   totalCiudadCadena, totalCiudadUnaPasada,
 };
+
+// ══════════════════════════════════════════════
+//  v1.0 — Funciones optimizadas con Map y Set
+// ══════════════════════════════════════════════
+
+function clientesRecurrentesSet(datos) {
+  const conteo = new Map();
+  for (const v of datos) {
+    if (v.cantidad > 0) conteo.set(v.cliente, (conteo.get(v.cliente) || 0) + 1);
+  }
+  const recurrentes = [];
+  for (const [cli, n] of conteo) {
+    if (n > 1) recurrentes.push(cli);
+  }
+  return recurrentes;
+}
+
+function comprasPorCliente(datos) {
+  const mapa = new Map();
+  for (const v of datos) {
+    if (v.cantidad > 0) {
+      if (!mapa.has(v.cliente)) mapa.set(v.cliente, []);
+      mapa.get(v.cliente).push(v);
+    }
+  }
+  return mapa;
+}
+
+function comboRegalo(catalogo, valor) {
+  // Complemento con Map
+  const pares = [];
+  const vistos = new Map(); // precio -> producto
+  for (const p of catalogo) {
+    const complemento = valor - p.precio;
+    if (vistos.has(complemento)) {
+      pares.push([vistos.get(complemento), p.nombre]);
+    }
+    vistos.set(p.precio, p.nombre);
+  }
+  // Fuerza bruta para verificar
+  const paresBF = [];
+  for (let i = 0; i < catalogo.length; i++) {
+    for (let j = i + 1; j < catalogo.length; j++) {
+      if (catalogo[i].precio + catalogo[j].precio === valor) {
+        paresBF.push([catalogo[i].nombre, catalogo[j].nombre]);
+      }
+    }
+  }
+  return { map: pares, fuerzaBruta: paresBF };
+}
+
+function productoEstrellaPorCiudad(datos) {
+  const frecuencia = new Map();
+  for (const v of datos) {
+    if (v.cantidad > 0) {
+      const c = normalizarCiudad(v.ciudad);
+      if (!frecuencia.has(c)) frecuencia.set(c, new Map());
+      const ciudadMap = frecuencia.get(c);
+      ciudadMap.set(v.producto, (ciudadMap.get(v.producto) || 0) + v.cantidad);
+    }
+  }
+  const resultado = {};
+  for (const [ciudad, prods] of frecuencia) {
+    let maxProd = "";
+    let maxCant = 0;
+    for (const [prod, cant] of prods) {
+      if (cant > maxCant) { maxCant = cant; maxProd = prod; }
+    }
+    resultado[ciudad] = { producto: maxProd, unidades: maxCant };
+  }
+  return resultado;
+}
+
+function primerClienteUnico(datos) {
+  // Dos pasadas con Map
+  const conteo = new Map();
+  for (const v of datos) {
+    if (v.cantidad > 0) conteo.set(v.cliente, (conteo.get(v.cliente) || 0) + 1);
+  }
+  for (const v of datos) {
+    if (v.cantidad > 0 && conteo.get(v.cliente) === 1) return v.cliente;
+  }
+  return null;
+}
+
+function mejorSemana(dias, k) {
+  if (dias.length < k) return { inicio: 0, total: 0 };
+  // Ventana deslizante
+  let suma = 0;
+  for (let i = 0; i < k; i++) suma += dias[i];
+  let mejorSuma = suma;
+  let mejorInicio = 0;
+  for (let i = k; i < dias.length; i++) {
+    suma += dias[i] - dias[i - k];
+    if (suma > mejorSuma) {
+      mejorSuma = suma;
+      mejorInicio = i - k + 1;
+    }
+  }
+  // Fuerza bruta para verificar
+  let mejorBF = 0, inicioBF = 0;
+  for (let i = 0; i <= dias.length - k; i++) {
+    let s = 0;
+    for (let j = i; j < i + k; j++) s += dias[j];
+    if (s > mejorBF) { mejorBF = s; inicioBF = i; }
+  }
+  return { inicio: mejorInicio, total: mejorSuma, verificacion: { inicio: inicioBF, total: mejorBF } };
+}
+
+function parMasCercano(precios, presupuesto) {
+  const ordenados = [...precios].sort((a, b) => a - b);
+  let izq = 0, der = ordenados.length - 1;
+  let mejorPar = null, mejorDist = Infinity;
+  while (izq < der) {
+    const suma = ordenados[izq] + ordenados[der];
+    const dist = Math.abs(suma - presupuesto);
+    if (dist < mejorDist) {
+      mejorDist = dist;
+      mejorPar = [ordenados[izq], ordenados[der]];
+    }
+    if (suma < presupuesto) izq++;
+    else if (suma > presupuesto) der--;
+    else break;
+  }
+  return mejorPar;
+}
+
+// Ventas diarias septiembre (en miles)
+const ventasDiarias = [320, 410, 280, 390, 510, 620, 700, 300, 290, 450, 480, 530, 610, 680, 350, 330, 420, 470, 560, 640, 710, 380, 360, 440, 500, 590, 650, 720, 400, 370];
+
+module.exports = {
+  ...module.exports,
+  clientesRecurrentesSet, comprasPorCliente,
+  comboRegalo, productoEstrellaPorCiudad, primerClienteUnico,
+  mejorSemana, parMasCercano, ventasDiarias,
+};
